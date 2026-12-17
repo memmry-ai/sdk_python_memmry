@@ -1,0 +1,59 @@
+"""Async client for the memmry SDK."""
+
+from __future__ import annotations
+
+from memmry._config import resolve_api_key, resolve_base_url
+from memmry._http import AsyncHTTPClient
+from memmry.tags import TagsNamespace
+from memmry.threads import ThreadsNamespace
+from memmry.vaults import VaultsNamespace
+
+
+class AsyncMemmry:
+    """Async client for the memmry memory API.
+
+    Usage::
+
+        async with AsyncMemmry(api_key="xysq_ak_...") as client:
+            vault = await client.vaults.create("Support Bot")
+            await client.vaults.push(vault.vault_id, "user: ...\\nagent: ...")
+            hits = await client.vaults.pull(vault.vault_id, "refund policy")
+
+    Or without a context manager::
+
+        client = AsyncMemmry(api_key="xysq_ak_...")
+        hits = await client.vaults.pull(vault_id, "user preferences")
+        await client.aclose()
+    """
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        timeout: float = 60.0,
+        max_retries: int = 3,
+        agent_name: str | None = None,
+    ) -> None:
+        key = resolve_api_key(api_key)
+        base_url = resolve_base_url()
+        self._http = AsyncHTTPClient(
+            api_key=key,
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            agent_name=agent_name,
+        )
+        # the /sdk vault API -- agent vaults (needs an agent-class key)
+        self.vaults = VaultsNamespace(self._http)
+        # the checkpointer: a live conversation's turns, per vault
+        self.threads = ThreadsNamespace(self._http)
+        # project-level tag vocabularies + vault-context apply
+        self.tags = TagsNamespace(self._http)
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def __aenter__(self) -> AsyncMemmry:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
