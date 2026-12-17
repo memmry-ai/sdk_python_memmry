@@ -2,9 +2,10 @@
 Example 04 -- MemmryAgent (batteries included)
 
 If you don't want to run the tool loop yourself, MemmryAgent wraps a LiteLLM model
-and does pull-before / push-after automatically on every chat() call, scoped to
-one vault. Memory persists across instances -- a fresh agent on the same vault
-already knows.
+and handles memory on every chat() call: it keeps the conversation in a
+server-side thread and pulls long-term context from one vault. Memory persists
+across instances -- a fresh agent on the same vault knows what the first one
+heard, once the background pass has run.
 
 Setup:
     pip install -e '.[agent]'        # from the repo root

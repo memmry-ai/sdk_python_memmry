@@ -26,14 +26,14 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": "What you need, in plain words. Omit for the most recent context.",
+                    "description": "What you need, in plain words.",
                 },
                 "limit": {
                     "type": "integer",
                     "description": "Max items to return (default 8).",
                 },
             },
-            "required": [],
+            "required": ["query"],
         },
     },
     {

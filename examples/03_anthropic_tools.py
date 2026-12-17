@@ -2,7 +2,7 @@
 Example 03 -- Anthropic SDK with memory tools
 
 Same idea as 02, but driving Claude through the Anthropic SDK directly instead
-of LiteLLM. The memmry tools (pull_context / push_context) are exposed in
+of LiteLLM. The memmry tools (memmry_pull_context / memmry_push_context) are exposed in
 Anthropic tool_use format, bound to a vault.
 
 Setup:

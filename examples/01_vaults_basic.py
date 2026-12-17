@@ -43,7 +43,8 @@ def main() -> None:
         hits = client.vaults.pull(vault.vault_id, "what db does billing use")
         print(f"\npulled {len(hits)} item(s):")
         for h in hits:
-            print(f"  [{h.score:.2f}] {h.content}")
+            score = f"{h.score:.2f}" if h.score is not None else "--"
+            print(f"  [{score}] {h.content}")
 
         # clean up the demo vault
         client.vaults.delete(vault.vault_id)

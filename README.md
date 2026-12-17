@@ -5,11 +5,13 @@ Memory for your AI agents, in three calls: create a vault, push what happened, p
 This is the Python client for the memmry API at `https://api.memmry.ai`. It's small on purpose: ~1,500 lines, three dependencies (httpx, pydantic, python-dotenv), a sync client and an async one.
 
 ```python
+import time
 from memmry import Memmry
 
 with Memmry() as client:                      # reads MEMMRY_API_KEY
     vault = client.vaults.create("sara")
     client.vaults.push(vault.vault_id, "user: my order is late\nagent: refunded it")
+    time.sleep(20)                            # indexing runs in the background
     hits = client.vaults.pull(vault.vault_id, "what happened with the late order")
 ```
 
@@ -42,7 +44,7 @@ You can think of memmry as a filing cabinet that reads what you file.
 
 - **Project = a tenant.** A named set of vaults. One project per customer of yours is the usual shape.
 - **Vault = one memory.** Every push and pull names one vault. One vault per end user, per workspace or per agent are all common.
-- **Push = save it verbatim.** You send what happened, turn by turn. Don't summarize; the server pulls the details out in the background, so a fresh push is pull-able a few seconds later.
+- **Push = save it verbatim.** You send what happened, turn by turn. Don't summarize; the server pulls the details out in the background, so a fresh push is pull-able shortly after (the examples wait 20 seconds to be safe).
 - **Pull = ask a question.** You get back ranked items, the most relevant first.
 - **Thread = a live conversation.** Ordered turns you append and read back mid-conversation. The server folds them into the vault's long-term memory on its own.
 - **Key = a set of grants.** Each grant names a project (or one vault) and a level:
@@ -67,7 +69,7 @@ All on `client.vaults`.
 | `rename(vault_id, name)` | Rename a vault. |
 | `delete(vault_id)` | Delete a vault and everything in it. Only a vault this same key created. Can't be undone. |
 | `push(vault_id, content, title=None, metadata=None, pii=None, known_pii=None)` | Save text. Returns `PushResult(status, id)`; `id` is the new source's id. Reuse one `metadata={"session_id": ...}` across pushes from one conversation so they land in one source. |
-| `pull(vault_id, query=None, limit=10, filters=None, include_meta=None)` | Ranked `VaultItem`s. Omit `query` for the most recent context. `filters={"tags": [...]}` or `{"meta": {key: value}}` narrows it. |
+| `pull(vault_id, query=None, limit=10, filters=None, include_meta=None)` | Ranked `VaultItem`s. Always pass a `query`: recall is semantic, so an empty one returns nothing. `limit` is capped at 50. `filters={"tags": [...]}` or `{"meta": {key: value}}` narrows it. |
 | `replace_source(vault_id, source_id, content, ...)` | Rewrite a source under the same id. Use it for things that change (a policy page, a profile) so your handle stays stable. The vault catches up on its next background pass. |
 | `delete_source(vault_id, source_id)` | Delete one source and the facts that came from it. Can't be undone. |
 | `declare_meta_key(vault_id, key)` / `list_meta_keys(vault_id)` / `remove_meta_key(vault_id, key)` | Make a metadata key filterable. |
@@ -149,13 +151,26 @@ A fresh `MemmryAgent` on the same `(vault_id, thread_id)` resumes the same conve
 Or keep your own loop and give the model two tools, `memmry_pull_context` and `memmry_push_context`, bound to one vault. The model decides when to remember and when to recall.
 
 ```python
-from memmry.integrations.litellm import MemmryLiteLLMTools       # OpenAI-style tools
-from memmry.integrations.anthropic import MemmryAnthropicTools   # Anthropic tool_use
+import litellm
+from memmry import Memmry
+from memmry.integrations.litellm import MemmryLiteLLMTools
 
+client = Memmry()
+vault = client.vaults.create("Support Bot")
 tools = MemmryLiteLLMTools(client, vault.vault_id)
-response = litellm.completion(model=MODEL, messages=messages, tools=tools.definitions)
-messages.extend(tools.execute(response.choices[0].message.tool_calls))
+
+messages = [{"role": "user", "content": "I take my coffee black. Remember that."}]
+while True:
+    msg = litellm.completion(model="gpt-4o-mini", messages=messages,
+                             tools=tools.definitions).choices[0].message
+    messages.append(msg.model_dump(exclude_none=True))
+    if not msg.tool_calls:
+        break
+    messages.extend(tools.execute(msg.tool_calls))   # runs the memmry calls
+print(msg.content)
 ```
+
+For the Anthropic SDK, `memmry.integrations.anthropic.MemmryAnthropicTools` does the same in `tool_use` format.
 
 [examples/](examples/) has four runnable scripts: the basics, a LiteLLM loop, an Anthropic loop, and `MemmryAgent`.
 
@@ -171,7 +186,7 @@ messages.extend(tools.execute(response.choices[0].message.tool_calls))
 
 ## Errors
 
-Every error is a `MemmryError` with a `status_code`.
+Every error is a `MemmryError` with a `status_code`. Import them from `memmry` (its `TimeoutError` is its own, not Python's built-in).
 
 | Exception | When |
 |---|---|
@@ -180,13 +195,14 @@ Every error is a `MemmryError` with a `status_code`.
 | `QuotaError` | 429 that outlived the retries: 240 requests a minute per key. |
 | `TimeoutError` | No answer after every retry. |
 | `RetryError` | A 5xx that outlived the retries. |
+| `MemmryError` | Anything else (400, 409, 413, 422). Check `status_code`. |
 
 ## Limits today
 
 - **240 requests a minute per key.**
 - **25 MB per pushed item.**
 - **20 live keys per account.** Revoke one to make another.
-- **Free usage is capped.** Every account starts with $5 of free usage. Past it, pushes and thread appends answer `403`; write to hey@memmry.ai for more.
+- **Free usage is capped.** Every account starts with $5 of free usage. Past it, push, source replace, thread append and thread flush answer `403`; write to hey@memmry.ai for more.
 - **Indexing isn't instant.** A push is saved right away and pull-able a few seconds later.
 
 ## Where this came from

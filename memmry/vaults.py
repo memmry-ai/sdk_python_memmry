@@ -105,8 +105,9 @@ class VaultsNamespace:
         filters: dict[str, Any] | None = None,
         include_meta: list[str] | None = None,
     ) -> list[VaultItem]:
-        """Pull ranked context from a vault. Omit ``query`` for the most recent
-        context. Returns the assembled items (the server owns retrieval).
+        """Pull ranked context from a vault. Recall is semantic, so an empty
+        or missing ``query`` returns no items. The server caps ``limit`` at
+        50. Returns the assembled items (the server owns retrieval).
 
         ``filters`` narrows the search, two composable kinds:
         ``{"tags": ["deploy"]}`` searches ONLY sources you tagged (hard

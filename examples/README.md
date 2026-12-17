@@ -59,7 +59,7 @@ Needs `ANTHROPIC_API_KEY`. Defaults to `claude-sonnet-5-5`; set `ANTHROPIC_MODEL
 
 **[04_memmry_agent.py](04_memmry_agent.py)**
 
-If you don't want to run the loop yourself, `MemmryAgent` wraps a LiteLLM model and handles memory on every `chat()`, scoped to one vault. A fresh agent on the same vault remembers what the earlier one heard.
+If you don't want to run the loop yourself, `MemmryAgent` wraps a LiteLLM model and handles memory on every `chat()`, scoped to one vault. A fresh agent on the same vault remembers what the earlier one heard, once the background pass has run (usually seconds; the demo doesn't wait, so an early run can miss it).
 
 ```bash
 python 04_memmry_agent.py
