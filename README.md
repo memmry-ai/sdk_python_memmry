@@ -17,14 +17,16 @@ with Memmry() as client:                      # reads MEMMRY_API_KEY
 
 ## Install
 
-Not on PyPI yet. From a clone of this repo:
+Not on PyPI yet, so install straight from GitHub:
 
 ```bash
-pip install -e .              # the client
-pip install -e '.[agent]'     # + MemmryAgent and the LiteLLM tools
-pip install -e '.[claude]'    # + the Anthropic tools
-pip install -e '.[all]'       # everything
+pip install "memmry @ git+https://github.com/memmry-ai/sdk_python_memmry.git"            # the client
+pip install "memmry[agent] @ git+https://github.com/memmry-ai/sdk_python_memmry.git"     # + MemmryAgent and the LiteLLM tools
+pip install "memmry[claude] @ git+https://github.com/memmry-ai/sdk_python_memmry.git"    # + the Anthropic tools
+pip install "memmry[all] @ git+https://github.com/memmry-ai/sdk_python_memmry.git"       # everything
 ```
+
+Working on the SDK itself? Clone it and use `pip install -e '.[all]'`.
 
 Python 3.11 or newer.
 
@@ -126,7 +128,7 @@ async with AsyncMemmry() as client:
 
 ## MemmryAgent
 
-If you don't want to run a tool loop yourself, `MemmryAgent` wraps any LiteLLM model. On every `chat()` it appends your message to a server-side thread, pulls long-term context from the vault, calls the model, and appends the reply. Needs `pip install -e '.[agent]'`.
+If you don't want to run a tool loop yourself, `MemmryAgent` wraps any LiteLLM model. On every `chat()` it appends your message to a server-side thread, pulls long-term context from the vault, calls the model, and appends the reply. Needs the `agent` extra (see Install).
 
 ```python
 from memmry import Memmry, MemmryAgent
